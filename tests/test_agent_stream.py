@@ -142,6 +142,49 @@ def test_loop_limit(monkeypatch):
             done = events[-1][1]
             assert done["status"] == "limit_reached"
             assert done["reason"] in ("repeated_tool_call", "max_llm_calls", "max_tool_calls")
+            response = await c.get(f"/v1/dialogs/{d}/messages", headers=headers("alice", ns))
+            assert response.status_code == 200
+            messages = response.json()
+            assert [message["role"] for message in messages] == ["user", "assistant"]
+            assert all(not message["complete"] for message in messages)
+
+    run(body)
+
+
+@pytest.mark.parametrize("stage", ["search", "queue", "tool"])
+def test_request_deadline_stops_work(monkeypatch, stage):
+    ns = new_namespace("deadline")
+
+    async def body():
+        from app import agent, main
+
+        interrupted = asyncio.Event()
+
+        async def blocked(*args, **kwargs):
+            try:
+                await asyncio.Future()
+            finally:
+                interrupted.set()
+
+        async with client() as c:
+            d = await new_dialog(c, "alice", ns)
+            monkeypatch.setitem(main.state["cfg"]["budgets"], "request_deadline_s", 3)
+            if stage == "search":
+                monkeypatch.setattr(agent.rag, "search", blocked)
+            elif stage == "queue":
+                monkeypatch.setattr(main.state["llm_semaphore"], "acquire", blocked)
+            else:
+                monkeypatch.setattr(agent.ToolRunner, "run", blocked)
+
+            response, events = await asyncio.wait_for(
+                ask(c, "alice", ns, d, "Какой у моей организации сейчас тариф?"), timeout=8
+            )
+            assert response.status_code == 200
+            assert events[-1][0] == "done"
+            done = events[-1][1]
+            assert done["status"] == "limit_reached" and done["reason"] == "deadline"
+            assert interrupted.is_set()
+            assert done["llm_calls"] == (1 if stage == "tool" else 0)
 
     run(body)
 

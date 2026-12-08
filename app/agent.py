@@ -222,92 +222,89 @@ async def run_agent(identity, dialog_id, request_id, text, cfg, llm, embedder, l
 
     async with Span("agent.request", request_id=request_id, user_id=identity.user_id, dialog_id=dialog_id,
                     namespace=identity.namespace, config_version=cfg["full_version"]) as root:
+        deadline = asyncio.timeout(budget.time_left())
         try:
-            await db.execute(
-                "INSERT INTO app.messages (dialog_id, request_id, role, content, complete) "
-                "VALUES (%s,%s,'user',%s,false)",
-                dialog_id, request_id, text)
-            async with Span("history.load") as span:
-                history = await db.fetch(
-                    """SELECT role, content FROM (SELECT * FROM app.messages WHERE dialog_id=%s AND complete
-                       AND request_id <> %s ORDER BY id DESC LIMIT %s) t ORDER BY id""",
-                    dialog_id, request_id, cfg["budgets"]["history_messages"])
-                span.set(messages=len(history))
+            async with deadline:
+                await db.execute(
+                    "INSERT INTO app.messages (dialog_id, request_id, role, content, complete) "
+                    "VALUES (%s,%s,'user',%s,false)",
+                    dialog_id, request_id, text)
+                async with Span("history.load") as span:
+                    history = await db.fetch(
+                        """SELECT role, content FROM (SELECT * FROM app.messages WHERE dialog_id=%s AND complete
+                           AND request_id <> %s ORDER BY id DESC LIMIT %s) t ORDER BY id""",
+                        dialog_id, request_id, cfg["budgets"]["history_messages"])
+                    span.set(messages=len(history))
 
-            query_vector = None
-            await emit("status", {"stage": "memory_search_started"})
-            try:
-                async with Span("query.embed"):
-                    query_vector = (await embedder.embed([text]))[0]
-                facts = await memory.recall(identity, text, embedder, cfg, query_vector=query_vector)
-            except (EmbeddingError, psycopg.Error) as e:
-                facts = []
-                await emit("status", {"stage": "memory_unavailable", "error": type(e).__name__})
+                query_vector = None
+                await emit("status", {"stage": "memory_search_started"})
+                try:
+                    async with Span("query.embed"):
+                        query_vector = (await embedder.embed([text]))[0]
+                    facts = await memory.recall(identity, text, embedder, cfg, query_vector=query_vector)
+                except (EmbeddingError, psycopg.Error) as e:
+                    facts = []
+                    await emit("status", {"stage": "memory_unavailable", "error": type(e).__name__})
 
-            await emit("status", {"stage": "knowledge_search_started"})
-            try:
-                found = await rag.search(text, identity, embedder, cfg, query_vector=query_vector)
-                runner.retrieved.extend(found)
-                docs = [c for c in found if c["passed_threshold"]]
-            except (EmbeddingError, psycopg.Error) as e:
-                docs = []
-                await emit("status", {"stage": "knowledge_unavailable", "error": type(e).__name__})
-                root.set(knowledge_unavailable=True)
+                await emit("status", {"stage": "knowledge_search_started"})
+                try:
+                    found = await rag.search(text, identity, embedder, cfg, query_vector=query_vector)
+                    runner.retrieved.extend(found)
+                    docs = [c for c in found if c["passed_threshold"]]
+                except (EmbeddingError, psycopg.Error) as e:
+                    docs = []
+                    await emit("status", {"stage": "knowledge_unavailable", "error": type(e).__name__})
+                    root.set(knowledge_unavailable=True)
 
-            messages, used_docs, used_facts, dropped = build_messages(
-                cfg, identity, history, docs, facts, text, cfg["budgets"]["max_input_tokens"])
-            root.set(context={"documents": [f"{c['document_id']}:{c['version']}" for c in used_docs],
-                              "memory": [f["id"] for f in used_facts], "history_messages": len(messages) - 2,
-                              "dropped": dropped, "index_version": cfg["retrieval"]["index_version"]})
+                messages, used_docs, used_facts, dropped = build_messages(
+                    cfg, identity, history, docs, facts, text, cfg["budgets"]["max_input_tokens"])
+                root.set(context={"documents": [f"{c['document_id']}:{c['version']}" for c in used_docs],
+                                  "memory": [f["id"] for f in used_facts], "history_messages": len(messages) - 2,
+                                  "dropped": dropped, "index_version": cfg["retrieval"]["index_version"]})
 
-            tools = openai_tools()
-            final_text = ""
-            while True:
-                async with llm_semaphore:
-                    result = await call_llm_with_retries(llm, messages, tools, cfg, budget, stats, on_delta,
-                                                         request_id, emit)
-                if not result["tool_calls"]:
-                    final_text = result["content"]
-                    break
-                messages.append({"role": "assistant", "content": result["content"] or None,
-                                 "tool_calls": result["tool_calls"]})
-                for call in result["tool_calls"]:
-                    name = call["function"]["name"]
-                    raw_args = call["function"]["arguments"] or "{}"
-                    key = name + raw_args
-                    budget.seen_calls[key] = budget.seen_calls.get(key, 0) + 1
-                    if budget.tool_calls >= budget.max_tool_calls:
-                        raise LimitReached("max_tool_calls")
-                    if budget.seen_calls[key] > budget.max_same:
-                        raise LimitReached("repeated_tool_call")
-                    budget.tool_calls += 1
-                    stats["tool_calls"] += 1
-                    await emit("status", {"stage": "tool_call", "tool": name})
-                    try:
-                        args = json.loads(raw_args)
-                    except json.JSONDecodeError:
-                        args = None
-                    if args is None:
-                        tool_status, tool_result = "rejected", {"error": "invalid_arguments",
-                                                                "message": "arguments are not valid JSON"}
-                        await db.execute(
-                            "INSERT INTO app.tool_calls (request_id, name, arguments, status, result) "
-                            "VALUES (%s,%s,%s,'rejected',%s)", request_id, name, db.js({"raw": raw_args}),
-                            db.js(tool_result))
-                    else:
-                        tool_status, tool_result = await runner.run(name, args)
-                    if name == "create_ticket" and tool_status == "ok":
-                        proposal = {**tool_result, "payload": args}
-                    await emit("status", {"stage": "tool_result", "tool": name, "status": tool_status})
-                    messages.append({"role": "tool", "tool_call_id": call["id"],
-                                     "content": json.dumps(tool_result, ensure_ascii=False)})
-            status = "completed"
-            answer = "".join(answer_parts) if answer_parts else final_text
-        except LimitReached as e:
-            status, reason = "limit_reached", str(e)
-            note = f"\n\n[Запрос остановлен: достигнут лимит ({reason}). Уточните вопрос или повторите позже.]"
-            await on_delta(note)
-            answer = "".join(answer_parts)
+                tools = openai_tools()
+                final_text = ""
+                while True:
+                    async with llm_semaphore:
+                        result = await call_llm_with_retries(llm, messages, tools, cfg, budget, stats, on_delta,
+                                                             request_id, emit)
+                    if not result["tool_calls"]:
+                        final_text = result["content"]
+                        break
+                    messages.append({"role": "assistant", "content": result["content"] or None,
+                                     "tool_calls": result["tool_calls"]})
+                    for call in result["tool_calls"]:
+                        name = call["function"]["name"]
+                        raw_args = call["function"]["arguments"] or "{}"
+                        key = name + raw_args
+                        budget.seen_calls[key] = budget.seen_calls.get(key, 0) + 1
+                        if budget.tool_calls >= budget.max_tool_calls:
+                            raise LimitReached("max_tool_calls")
+                        if budget.seen_calls[key] > budget.max_same:
+                            raise LimitReached("repeated_tool_call")
+                        budget.tool_calls += 1
+                        stats["tool_calls"] += 1
+                        await emit("status", {"stage": "tool_call", "tool": name})
+                        try:
+                            args = json.loads(raw_args)
+                        except json.JSONDecodeError:
+                            args = None
+                        if args is None:
+                            tool_status, tool_result = "rejected", {"error": "invalid_arguments",
+                                                                    "message": "arguments are not valid JSON"}
+                            await db.execute(
+                                "INSERT INTO app.tool_calls (request_id, name, arguments, status, result) "
+                                "VALUES (%s,%s,%s,'rejected',%s)", request_id, name, db.js({"raw": raw_args}),
+                                db.js(tool_result))
+                        else:
+                            tool_status, tool_result = await runner.run(name, args)
+                        if name == "create_ticket" and tool_status == "ok":
+                            proposal = {**tool_result, "payload": args}
+                        await emit("status", {"stage": "tool_result", "tool": name, "status": tool_status})
+                        messages.append({"role": "tool", "tool_call_id": call["id"],
+                                         "content": json.dumps(tool_result, ensure_ascii=False)})
+                status = "completed"
+                answer = "".join(answer_parts) if answer_parts else final_text
         except LLMError as e:
             status, reason = "failed", f"llm_{e.kind}"
             answer = "".join(answer_parts)
@@ -318,10 +315,16 @@ async def run_agent(identity, dialog_id, request_id, text, cfg, llm, embedder, l
             answer = "".join(answer_parts)
             raise
         except Exception as e:
-            logging.exception("agent request %s failed", request_id)
-            status, reason = "failed", f"internal_{type(e).__name__}"
+            if isinstance(e, LimitReached) or (isinstance(e, TimeoutError) and deadline.expired()):
+                status = "limit_reached"
+                reason = str(e) if isinstance(e, LimitReached) else "deadline"
+                note = f"\n\n[Запрос остановлен: достигнут лимит ({reason}). Уточните вопрос или повторите позже.]"
+                await on_delta(note)
+            else:
+                logging.exception("agent request %s failed", request_id)
+                status, reason = "failed", f"internal_{type(e).__name__}"
+                await emit("error", {"code": "internal_error", "message": "Внутренняя ошибка сервиса."})
             answer = "".join(answer_parts)
-            await emit("error", {"code": "internal_error", "message": "Внутренняя ошибка сервиса."})
         finally:
             stats["total_ms"] = (time.perf_counter() - t0) * 1000
             answer = locals().get("answer", "".join(answer_parts))
@@ -345,11 +348,12 @@ async def run_agent(identity, dialog_id, request_id, text, cfg, llm, embedder, l
 
 
 async def save_result(dialog_id, request_id, status, reason, answer, stats):
+    complete = status == "completed"
     async with Span("result.commit", status=status):
         if answer:
             await db.execute(
                 "INSERT INTO app.messages (dialog_id, request_id, role, content, complete) VALUES (%s,%s,'assistant',%s,%s)",
-                dialog_id, request_id, answer, status in ("completed", "limit_reached"))
+                dialog_id, request_id, answer, complete)
         await db.execute("UPDATE app.messages SET complete=%s WHERE request_id=%s AND role='user'",
-                         status in ("completed", "limit_reached"), request_id)
+                         complete, request_id)
         await finish_request(request_id, status, reason, answer, stats)

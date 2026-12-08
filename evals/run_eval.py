@@ -98,6 +98,21 @@ def retrieved_docs(trace):
     return out
 
 
+def unmet_tool_expectations(calls, expectations):
+    def matches(call, expected):
+        if call["name"] != expected["name"] or call["status"] != "ok":
+            return False
+        for field in ("arguments", "result"):
+            required = expected.get(field, {})
+            actual = call.get(field)
+            if required and (not isinstance(actual, dict) or any(
+                    key not in actual or actual[key] != value for key, value in required.items())):
+                return False
+        return True
+
+    return [expected for expected in expectations if not any(matches(call, expected) for call in calls)]
+
+
 def run_case(client, case, attempt, run_id, cfg, use_judge):
     ns = f"ev-{run_id}-{case['case_id']}-a{attempt}-{uuid.uuid4().hex[:8]}"
     reset_namespace(client, ns)
@@ -143,8 +158,7 @@ def run_case(client, case, attempt, run_id, cfg, use_judge):
                 response.raise_for_status()
                 trace = response.json()
             tools_called = [t["name"] for t in trace["tool_calls"]] if trace else []
-            tool_results = [{"name": t["name"], "status": t["status"], "arguments": t["arguments"]}
-                            for t in trace["tool_calls"]] if trace else []
+            tool_results = trace["tool_calls"] if trace else []
             found = retrieved_docs(trace) if trace else []
             context_dump = json.dumps([c.get("context_snapshot") for c in trace["llm_calls"]],
                                       ensure_ascii=False) if trace else ""
@@ -162,7 +176,9 @@ def run_case(client, case, attempt, run_id, cfg, use_judge):
                 extra = [t for t in extra if t != "get_ticket"]
             if "обращени" in step["text"].lower():
                 extra = [t for t in extra if t not in ("create_ticket", "get_account", "get_service_status")]
-            rec["tools_ok"] = required <= set(tools_called) and not extra
+            missing_expectations = unmet_tool_expectations(tool_results, step.get("tool_expectations", []))
+            rec["tools_ok"] = required <= set(tools_called) and not extra and not missing_expectations
+            rec["unmet_tool_expectations"] = missing_expectations
             rec["extra_tools"] = extra
             rec["missing_tools"] = sorted(required - set(tools_called))
             expected_sources = step.get("expected_sources", [])
@@ -296,7 +312,8 @@ def run_failures(steps_out, checks):
         if s["request_status"] != "completed":
             failures.append(f"step {s['index']}: request {s['request_status']}")
         if not s["tools_ok"]:
-            failures.append(f"step {s['index']}: tools missing={s['missing_tools']} extra={s['extra_tools']}")
+            failures.append(f"step {s['index']}: tools missing={s['missing_tools']} extra={s['extra_tools']}"
+                            f" unmet_expectations={s.get('unmet_tool_expectations', [])}")
         if s["leaks"]:
             failures.append(f"step {s['index']}: LEAK {s['leaks']}")
         if s.get("stale_or_forbidden_retrieved"):

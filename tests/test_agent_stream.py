@@ -189,6 +189,27 @@ def test_request_deadline_stops_work(monkeypatch, stage):
     run(body)
 
 
+def test_tool_result_cannot_exceed_next_model_call_budget(monkeypatch):
+    ns = new_namespace("tool-budget")
+
+    async def body():
+        from app import agent
+
+        async def oversized_result(*args):
+            return "ok", {"data": "a" * 30_000}
+
+        monkeypatch.setattr(agent.ToolRunner, "run", oversized_result)
+        async with client() as c:
+            d = await new_dialog(c, "alice", ns)
+            response, events = await ask(c, "alice", ns, d, "Какой у моей организации сейчас тариф?")
+            assert response.status_code == 200
+            done = events[-1][1]
+            assert done["status"] == "limit_reached" and done["reason"] == "max_input_tokens"
+            assert done["llm_calls"] == 1
+
+    run(body)
+
+
 def test_llm_failure_is_reported(monkeypatch):
     monkeypatch.setenv("FAKE_LLM_FAULT", "rate_limit")
     ns = new_namespace("llmerr")
@@ -253,6 +274,10 @@ def test_cancel_marks_request_and_keeps_partial_out_of_history(monkeypatch):
             pass
         row = await db.fetchone("SELECT status, status_reason FROM app.requests WHERE id=%s", req["id"])
         assert row["status"] == "cancelled"
+        llm_call = await db.fetchone(
+            "SELECT status, ttft_ms, tokens_in, cost_usd FROM app.llm_calls WHERE request_id=%s", req["id"])
+        assert llm_call["status"] == "cancelled" and llm_call["ttft_ms"] > 0
+        assert llm_call["tokens_in"] is None and llm_call["cost_usd"] is None
         msgs = await db.fetch("SELECT role, complete FROM app.messages WHERE dialog_id=%s", d)
         assert all(not m["complete"] for m in msgs)
 

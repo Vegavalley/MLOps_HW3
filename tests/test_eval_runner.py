@@ -6,7 +6,9 @@ from unittest.mock import Mock, patch
 
 from evals.client import reset_namespace
 from evals.rejudge import main as rejudge
-from evals.run_eval import check_confirmations, forbidden_markers, previous_attempts, read_jsonl, score_attempt
+from evals.run_eval import (
+    check_confirmations, forbidden_markers, previous_attempts, read_jsonl, score_attempt, unmet_tool_expectations,
+)
 from evals.summarize import summarize
 
 
@@ -16,6 +18,18 @@ class EvaluationTests(unittest.TestCase):
         self.assertIn("AURORA-L2", forbidden_markers(case, "alice"))
         self.assertNotIn("AURORA-L2", forbidden_markers(case, "olga"))
         self.assertIn("PRIVATE-BOREALIS-271", forbidden_markers(case, "olga"))
+
+    def test_checks_tool_arguments_and_result_on_the_same_successful_call(self):
+        expected = [{"name": "get_service_status", "arguments": {"service_id": "auth"},
+                     "result": {"region": "us", "status": "outage"}}]
+        correct = {"name": "get_service_status", "status": "ok",
+                   "arguments": {"service_id": "auth"},
+                   "result": {"region": "us", "status": "outage", "incident_id": "INC-23"}}
+        wrong_argument = {**correct, "arguments": {"service_id": "upload"}}
+        wrong_result = {**correct, "result": {"region": "eu", "status": "outage"}}
+        failed = {**correct, "status": "error"}
+        self.assertEqual(unmet_tool_expectations([correct], expected), [])
+        self.assertEqual(unmet_tool_expectations([wrong_argument, wrong_result, failed], expected), expected)
 
     def test_judge_failure_leaves_attempt_pending(self):
         attempt = make_attempt({"error": "judge failed: 503"})

@@ -24,10 +24,11 @@ docker compose exec app python -m app.cli --user alice chat
 Baseline использует векторный поиск. Candidate добавляет полнотекстовый поиск PostgreSQL. Параметры обеих версий находятся в `configs/`.
 
 ```bash
-make eval CONFIG=baseline EVAL_ARGS="--run-id baseline-final --no-judge"
-make eval CONFIG=candidate EVAL_ARGS="--run-id candidate-final --no-judge"
-make rejudge RUN_ID=baseline-final
-make rejudge RUN_ID=candidate-final
+RUN_TAG=$(date +%Y%m%d-%H%M%S)
+make eval CONFIG=baseline EVAL_ARGS="--run-id baseline-$RUN_TAG --no-judge"
+make eval CONFIG=candidate EVAL_ARGS="--run-id candidate-$RUN_TAG --no-judge"
+make rejudge RUN_ID=baseline-$RUN_TAG
+make rejudge RUN_ID=candidate-$RUN_TAG
 make load CONFIG=baseline LEVELS=1,4,8
 make release-check
 make release-demo
@@ -72,7 +73,7 @@ make release-demo
 | `app/tracing.py` | Трассы запроса в Postgres и Phoenix, маскирование токенов |
 | `nimbus/main.py` | Учебный HTTP API со SQLite. Состояние хранится отдельно для каждого пространства |
 
-Агент готовит предложение обращения. Клиент подтверждает его отдельным запросом `POST /v1/proposals/{id}/confirm` с заголовком `Idempotency-Key`. При отправке в NimbusDesk ключом служит ID предложения. Повтор после потери ответа возвращает уже созданное обращение.
+Агент готовит предложение обращения. Клиент подтверждает его отдельным запросом `POST /v1/proposals/{id}/confirm` с заголовком `Idempotency-Key`. При отправке в NimbusDesk ключом служит ID предложения. Повтор после потери ответа возвращает уже созданное обращение. Если после черновика отправить новое сообщение в том же диалоге, прежний неподтверждённый черновик устареет и его нельзя будет подтвердить.
 
 ### Тесты и оценка
 

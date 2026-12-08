@@ -9,7 +9,7 @@ import psycopg
 
 from app import db, memory, rag
 from app.embeddings import EmbeddingError
-from app.llm import LLMError, estimate_tokens
+from app.llm import LLMError, estimate_tokens, messages_size
 from app.tools import ToolRunner, openai_tools
 from app.tracing import Span, scrub
 
@@ -49,6 +49,10 @@ def cost_of(cfg, tokens_in, tokens_out):
     return tokens_in / 1e6 * llm["price_input_per_1m"] + tokens_out / 1e6 * llm["price_output_per_1m"]
 
 
+def tool_schema_tokens(tools):
+    return estimate_tokens(json.dumps(tools, ensure_ascii=False)) if tools else 0
+
+
 def docs_block(chunks):
     lines = []
     for c in chunks:
@@ -82,7 +86,7 @@ def build_messages(cfg, identity, history, docs, facts, user_text, max_tokens):
         return msgs
 
     msgs = make()
-    while sum(estimate_tokens(m["content"]) for m in msgs) > max_tokens:
+    while messages_size(msgs) > max_tokens:
         if history:
             history.pop(0)
             dropped["history"] += 1
@@ -115,8 +119,14 @@ async def start_request(identity, dialog_id, text, cfg, idempotency_key=None):
     request_id = "req_" + uuid.uuid4().hex[:16]
     try:
         row = await db.fetchone(
-            """INSERT INTO app.requests (id, dialog_id, namespace, user_id, status, config_name, config_version,
-               idempotency_key, user_text) VALUES (%s,%s,%s,%s,'running',%s,%s,%s,%s) RETURNING *""",
+            """WITH accepted AS (
+                   INSERT INTO app.requests (id, dialog_id, namespace, user_id, status, config_name, config_version,
+                       idempotency_key, user_text) VALUES (%s,%s,%s,%s,'running',%s,%s,%s,%s) RETURNING *
+               ), superseded AS (
+                   UPDATE app.proposals AS p SET status='superseded'
+                   FROM accepted AS r WHERE p.dialog_id=r.dialog_id AND p.status='pending'
+               )
+               SELECT * FROM accepted""",
             request_id, dialog_id, identity.namespace, identity.user_id, cfg["name"], cfg["full_version"],
             idempotency_key, text)
     except psycopg.errors.UniqueViolation:
@@ -135,6 +145,8 @@ async def finish_request(request_id, status, reason, answer, stats):
 
 async def call_llm_with_retries(llm, messages, tools, cfg, budget, stats, on_delta, request_id, emit):
     max_retries = cfg["llm"]["max_retries"]
+    if messages_size(messages) + tool_schema_tokens(tools) > budget.max_input_tokens:
+        raise LimitReached("max_input_tokens")
     attempt = 0
     while True:
         attempt += 1
@@ -151,9 +163,30 @@ async def call_llm_with_retries(llm, messages, tools, cfg, budget, stats, on_del
                         "input.value": json.dumps(snapshot[-3:], ensure_ascii=False)[:8000]})
             err = None
             result = None
+            started = time.perf_counter()
+            first_text_ms = None
+
+            async def track_delta(piece):
+                nonlocal first_text_ms
+                if piece and first_text_ms is None:
+                    first_text_ms = (time.perf_counter() - started) * 1000
+                await on_delta(piece)
+
             try:
-                result = await asyncio.wait_for(llm.stream_once(messages, tools, on_delta),
+                result = await asyncio.wait_for(llm.stream_once(messages, tools, track_delta),
                                                 timeout=max(1.0, budget.time_left()))
+            except asyncio.CancelledError:
+                span.set(ttft_ms=first_text_ms, usage_unavailable="stream_cancelled")
+                try:
+                    await asyncio.shield(db.execute(
+                        """INSERT INTO app.llm_calls (request_id, purpose, model, prompt_version, params, attempt,
+                           status, error, ttft_ms, duration_ms, context_snapshot)
+                           VALUES (%s,'agent',%s,%s,%s,%s,'cancelled','stream_cancelled',%s,%s,%s)""",
+                        request_id, llm.model, cfg["prompt"]["version"], db.js(llm.params()), attempt,
+                        first_text_ms, (time.perf_counter() - started) * 1000, db.js(snapshot)))
+                except psycopg.Error:
+                    logging.exception("cannot persist cancelled model call for %s", request_id)
+                raise
             except asyncio.TimeoutError:
                 err = LLMError("timeout", "request deadline reached during model call")
             except LLMError as e:
@@ -256,13 +289,13 @@ async def run_agent(identity, dialog_id, request_id, text, cfg, llm, embedder, l
                     await emit("status", {"stage": "knowledge_unavailable", "error": type(e).__name__})
                     root.set(knowledge_unavailable=True)
 
+                tools = openai_tools()
                 messages, used_docs, used_facts, dropped = build_messages(
-                    cfg, identity, history, docs, facts, text, cfg["budgets"]["max_input_tokens"])
+                    cfg, identity, history, docs, facts, text, budget.max_input_tokens - tool_schema_tokens(tools))
                 root.set(context={"documents": [f"{c['document_id']}:{c['version']}" for c in used_docs],
                                   "memory": [f["id"] for f in used_facts], "history_messages": len(messages) - 2,
                                   "dropped": dropped, "index_version": cfg["retrieval"]["index_version"]})
 
-                tools = openai_tools()
                 final_text = ""
                 while True:
                     async with llm_semaphore:

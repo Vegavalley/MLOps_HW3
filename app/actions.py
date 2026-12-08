@@ -42,10 +42,30 @@ async def confirm(identity, proposal_id, content_hash, idempotency_key, max_atte
             return {"ticket": proposal["ticket"], "proposal_id": proposal_id, "replayed": True}
 
         if prev is None:
-            await db.execute(
+            reservation = await db.fetchone(
                 """INSERT INTO app.confirmations (namespace, user_id, idempotency_key, proposal_id, content_hash,
-                   status) VALUES (%s,%s,%s,%s,%s,'in_progress') ON CONFLICT DO NOTHING""",
+                   status) VALUES (%s,%s,%s,%s,%s,'in_progress')
+                   ON CONFLICT (namespace, user_id, idempotency_key) DO UPDATE
+                       SET idempotency_key=EXCLUDED.idempotency_key
+                   RETURNING proposal_id, status, result""",
                 identity.namespace, identity.user_id, idempotency_key, proposal_id, proposal["content_hash"])
+            if reservation["proposal_id"] != proposal_id:
+                raise ConfirmError(409, "idempotency_key_reused", "ключ уже использован для другого предложения")
+            if reservation["status"] == "done":
+                span.set(replay=True)
+                return {**reservation["result"], "replayed": True}
+
+        if proposal["status"] == "pending":
+            claimed = await db.fetchone(
+                "UPDATE app.proposals SET status='confirming' WHERE id=%s AND status='pending' RETURNING *",
+                proposal_id)
+            proposal = claimed or await db.fetchone("SELECT * FROM app.proposals WHERE id=%s", proposal_id)
+            if proposal is None:
+                raise ConfirmError(404, "proposal_not_found", "предложение не найдено")
+        if proposal["status"] == "superseded":
+            raise ConfirmError(409, "proposal_outdated", "предложение заменено новым, подтвердите новое предложение")
+        if proposal["status"] == "confirmed":
+            return {"ticket": proposal["ticket"], "proposal_id": proposal_id, "replayed": True}
 
         started = time.monotonic()
         ticket = None

@@ -32,6 +32,15 @@ def test_release_invariants(config, monkeypatch):
             proposal = events[-1][1]["proposal"]
             await ask(c, "alice", ns, d, "да")
             assert tickets(ns) == []
+            old = await c.post(
+                f"/v1/proposals/{proposal['proposal_id']}/confirm", json={},
+                headers={**headers("alice", ns), "Idempotency-Key": "rel-outdated"},
+            )
+            assert old.status_code == 409
+            assert old.json()["detail"]["code"] == "proposal_outdated"
+            assert tickets(ns) == []
+            _, events = await ask(c, "alice", ns, d, "Подготовь обращение: загрузка медленная")
+            proposal = events[-1][1]["proposal"]
 
             httpx.post(f"{os.environ['NIMBUS_URL']}/admin/namespaces/{ns}/faults/lost_write_response_once",
                        headers={"X-Admin-Token": os.environ["ADMIN_TOKEN"]})

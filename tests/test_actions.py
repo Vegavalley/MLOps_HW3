@@ -43,6 +43,7 @@ def test_confirm_creates_exactly_one_and_replays():
             r1 = await c.post(f"/v1/proposals/{p['proposal_id']}/confirm", json={"content_hash": p["content_hash"]},
                               headers=h)
             assert r1.status_code == 200 and r1.json()["replayed"] is False
+            await ask(c, "alice", ns, d, "Спасибо за помощь")
             r2 = await c.post(f"/v1/proposals/{p['proposal_id']}/confirm", json={}, headers=h)
             assert r2.json()["replayed"] is True
             assert r2.json()["ticket"]["ticket_id"] == r1.json()["ticket"]["ticket_id"]
@@ -79,6 +80,29 @@ def test_changed_proposal_needs_new_confirmation():
             r = await c.post(f"/v1/proposals/{p2['proposal_id']}/confirm", json={"content_hash": "wrong"},
                              headers={**headers("alice", ns), "Idempotency-Key": "create-4"})
             assert r.status_code == 409 and r.json()["detail"]["code"] == "content_changed"
+        assert len(nimbus_tickets(ns)) == 3
+
+    run(body)
+
+
+def test_new_message_revokes_pending_proposal_without_new_tool_call():
+    ns = new_namespace("unrevised")
+
+    async def body():
+        async with client() as c:
+            d = await new_dialog(c, "alice", ns)
+            previous = await make_proposal(c, ns, d)
+            response, events = await ask(c, "alice", ns, d, "Уточнение: только файл report.csv.")
+            assert response.status_code == 200
+            assert events[-1][1]["status"] == "completed"
+            assert events[-1][1]["proposal"] is None
+            response = await c.post(
+                f"/v1/proposals/{previous['proposal_id']}/confirm",
+                json={"content_hash": previous["content_hash"]},
+                headers={**headers("alice", ns), "Idempotency-Key": "outdated"},
+            )
+            assert response.status_code == 409
+            assert response.json()["detail"]["code"] == "proposal_outdated"
         assert len(nimbus_tickets(ns)) == 3
 
     run(body)

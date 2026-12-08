@@ -1,0 +1,102 @@
+name: mlops-hw3-nimbusdesk
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+    environment:
+      POSTGRES_USER: nimbus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nimbus}
+      POSTGRES_DB: agent
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nimbus -d agent"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  nimbus:
+    build: .
+    command: uvicorn nimbus.main:asgi_app --host 0.0.0.0 --port 8081
+    environment:
+      NIMBUS_DB: /var/lib/nimbus/nimbus.sqlite3
+      NIMBUS_STATE_FILE: data/service_state.json
+      NIMBUS_ADMIN_TOKEN: ${ADMIN_TOKEN}
+      USER_TOKENS: ${USER_TOKENS}
+    volumes:
+      - nimbusdata:/var/lib/nimbus
+    ports:
+      - "127.0.0.1:8081:8081"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  phoenix:
+    image: arizephoenix/phoenix:version-12.9.0@sha256:39f0722eb3e52025fcd768da5680fe09a07e0ed4c15cd10b90f65d3628ac60a2
+    environment:
+      PHOENIX_WORKING_DIR: /mnt/data
+    volumes:
+      - phoenixdata:/mnt/data
+    ports:
+      - "127.0.0.1:6006:6006"
+
+  app:
+    build: .
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8080
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://nimbus:${POSTGRES_PASSWORD:-nimbus}@postgres:5432/agent
+      NIMBUS_URL: http://nimbus:8081
+      NIMBUS_STATE_FILE: data/service_state.json
+      AGENT_CONFIG: ${AGENT_CONFIG:-baseline}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      EMBEDDINGS_PROVIDER: ${EMBEDDINGS_PROVIDER:-}
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+      USER_TOKENS: ${USER_TOKENS}
+      ALLOW_TEST_NAMESPACES: ${ALLOW_TEST_NAMESPACES:-1}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://phoenix:6006
+    volumes:
+      - ./results:/srv/results
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nimbus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+
+  runner:
+    build: .
+    profiles: ["tools"]
+    environment:
+      APP_URL: http://app:8080
+      NIMBUS_URL: http://nimbus:8081
+      DATABASE_URL: postgresql://nimbus:${POSTGRES_PASSWORD:-nimbus}@postgres:5432/agent
+      TEST_DATABASE_URL: postgresql://nimbus:${POSTGRES_PASSWORD:-nimbus}@postgres:5432/agent_test
+      NIMBUS_STATE_FILE: data/service_state.json
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      JUDGE_API_KEY: ${JUDGE_API_KEY:-}
+      JUDGE_MODEL: ${JUDGE_MODEL:-}
+      JUDGE_BASE_URL: ${JUDGE_BASE_URL:-}
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+      USER_TOKENS: ${USER_TOKENS}
+    volumes:
+      - ./results:/srv/results
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  nimbusdata:
+  phoenixdata:

@@ -1,0 +1,7 @@
+.env
+.sandbox-ca.crt
+docker-compose.override.yml
+__pycache__/
+*.pyc
+.pytest_cache/
+results/tmp/

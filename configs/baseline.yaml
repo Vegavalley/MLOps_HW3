@@ -1,0 +1,51 @@
+name: baseline
+version: "1.0.0"
+
+llm:
+  provider: openai_compatible
+  base_url: https://generativelanguage.googleapis.com/v1beta/openai
+  model: gemini-3.5-flash-lite
+  temperature: 0.0
+  top_p: 1.0
+  seed: null
+  max_output_tokens: 600
+
+  call_timeout_s: 30
+  max_retries: 2
+
+
+
+
+  price_input_per_1m: 0.10
+  price_output_per_1m: 0.40
+  price_source: "assumption, not verified against ai.google.dev pricing (2026-12-07); actual cost 0 on free tier"
+
+embeddings:
+  provider: gemini
+  model: gemini-embedding-001
+  dim: 768
+
+prompt:
+  system_file: prompts/system_v1.md
+  version: system_v1
+
+retrieval:
+  mode: vector
+  top_k: 4
+  min_score: 0.55
+  chunk_size: 400
+  chunk_overlap: 80
+  index_version: kb-v1
+
+memory:
+  top_k: 5
+  min_score: 0.5
+
+budgets:
+  max_llm_calls: 5
+  max_tool_calls: 6
+  max_same_tool_call: 2
+  max_input_tokens: 6000
+  request_deadline_s: 90
+  history_messages: 8
+  llm_concurrency: 4

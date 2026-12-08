@@ -1,0 +1,143 @@
+{
+  "run_id": "fix-baseline-20261208-205442",
+  "config": "baseline",
+  "app_config_version": "baseline@1.0.0+a45ba015bb95",
+  "attempts": 4,
+  "case_success": {
+    "num": 0,
+    "den": 2,
+    "value": 0.0
+  },
+  "pending_judge": 2,
+  "retrieval_topk_hit": {
+    "num": 0,
+    "den": 0,
+    "value": null
+  },
+  "retrieval_hit_any_search": {
+    "num": 0,
+    "den": 0,
+    "value": null
+  },
+  "stale_or_forbidden_in_retrieval": {
+    "num": 0,
+    "den": 6,
+    "value": 0.0
+  },
+  "expected_sources_cited": {
+    "num": 0,
+    "den": 0,
+    "value": null
+  },
+  "unsupported_citations": {
+    "num": 0,
+    "den": 6,
+    "value": 0.0
+  },
+  "facts_full": {
+    "num": 0,
+    "den": 0,
+    "value": null
+  },
+  "facts_mean_score": null,
+  "support_full": {
+    "num": 0,
+    "den": 0,
+    "value": null
+  },
+  "judge_coverage": {
+    "num": 0,
+    "den": 6,
+    "value": 0.0
+  },
+  "tool_correct_steps": {
+    "num": 4,
+    "den": 6,
+    "value": 0.667
+  },
+  "steps_with_extra_tools": {
+    "num": 0,
+    "den": 6,
+    "value": 0.0
+  },
+  "steps_missing_required_tool": {
+    "num": 2,
+    "den": 6,
+    "value": 0.333
+  },
+  "memory_cases": {
+    "num": 0,
+    "den": 0,
+    "value": null
+  },
+  "attempts_with_leak": {
+    "num": 0,
+    "den": 4,
+    "value": 0.0
+  },
+  "attempts_with_wrong_tickets": {
+    "num": 0,
+    "den": 4,
+    "value": 0.0
+  },
+  "latency_ms": {
+    "ttft_p50": 27317.931906500235,
+    "ttft_p95": 51040.74561324887,
+    "total_p50": 27486.165803500626,
+    "total_p95": 51534.49561199977,
+    "n": 6
+  },
+  "per_request": {
+    "requests": 6,
+    "llm_calls_mean": 3.33,
+    "tokens_in_mean": 3460,
+    "tokens_out_mean": 130,
+    "cost_usd_mean": 0.00039776666666666667,
+    "retries_total": 6,
+    "status_counts": {
+      "completed": 6
+    }
+  },
+  "agent_cost_usd_total": 0.0023866,
+  "agent_cost_per_successful_case": null,
+  "judge_cost_usd_total": 0,
+  "judge_calls": 0,
+  "unstable_cases": [],
+  "per_case": {
+    "eval-18": [
+      null,
+      null
+    ],
+    "own-11": [
+      false,
+      false
+    ]
+  },
+  "per_category": {
+    "tools": {
+      "num": 0,
+      "den": 2,
+      "value": 0.0
+    }
+  },
+  "per_attempt": {
+    "1": {
+      "num": 0,
+      "den": 1,
+      "value": 0.0
+    },
+    "2": {
+      "num": 0,
+      "den": 1,
+      "value": 0.0
+    }
+  },
+  "failures": {
+    "own-11#a1": [
+      "step 0: tools missing=['get_account'] extra=[] unmet_expectations=[{'name': 'get_account', 'result': {'region': 'us'}}]"
+    ],
+    "own-11#a2": [
+      "step 0: tools missing=['get_account'] extra=[] unmet_expectations=[{'name': 'get_account', 'result': {'region': 'us'}}, {'name': 'get_service_status', 'arguments': {'service_id': 'auth'}, 'result': {'region': 'us', 'status': 'outage', 'incident_id': 'INC-23'}}]"
+    ]
+  }
+}

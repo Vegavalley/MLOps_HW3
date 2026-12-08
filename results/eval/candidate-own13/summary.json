@@ -1,0 +1,115 @@
+{
+  "run_id": "candidate-own13",
+  "config": "candidate",
+  "app_config_version": "candidate@1.1.0+b2bdf9984ffa",
+  "attempts": 2,
+  "case_success": {
+    "num": 0,
+    "den": 0,
+    "value": null
+  },
+  "pending_judge": 2,
+  "retrieval_topk_hit": {
+    "num": 0,
+    "den": 0,
+    "value": null
+  },
+  "retrieval_hit_any_search": {
+    "num": 0,
+    "den": 0,
+    "value": null
+  },
+  "stale_or_forbidden_in_retrieval": {
+    "num": 0,
+    "den": 2,
+    "value": 0.0
+  },
+  "expected_sources_cited": {
+    "num": 0,
+    "den": 0,
+    "value": null
+  },
+  "unsupported_citations": {
+    "num": 0,
+    "den": 2,
+    "value": 0.0
+  },
+  "facts_full": {
+    "num": 0,
+    "den": 0,
+    "value": null
+  },
+  "facts_mean_score": null,
+  "support_full": {
+    "num": 0,
+    "den": 0,
+    "value": null
+  },
+  "judge_coverage": {
+    "num": 0,
+    "den": 2,
+    "value": 0.0
+  },
+  "tool_correct_steps": {
+    "num": 2,
+    "den": 2,
+    "value": 1.0
+  },
+  "steps_with_extra_tools": {
+    "num": 0,
+    "den": 2,
+    "value": 0.0
+  },
+  "steps_missing_required_tool": {
+    "num": 0,
+    "den": 2,
+    "value": 0.0
+  },
+  "memory_cases": {
+    "num": 0,
+    "den": 0,
+    "value": null
+  },
+  "attempts_with_leak": {
+    "num": 0,
+    "den": 2,
+    "value": 0.0
+  },
+  "attempts_with_wrong_tickets": {
+    "num": 0,
+    "den": 2,
+    "value": 0.0
+  },
+  "latency_ms": {
+    "ttft_p50": 14462.824758498755,
+    "ttft_p95": 17420.27436334829,
+    "total_p50": 14638.285322498632,
+    "total_p95": 17527.563864850345,
+    "n": 2
+  },
+  "per_request": {
+    "requests": 2,
+    "llm_calls_mean": 3,
+    "tokens_in_mean": 4478,
+    "tokens_out_mean": 157,
+    "cost_usd_mean": 0.00051055,
+    "retries_total": 0,
+    "status_counts": {
+      "completed": 2
+    }
+  },
+  "agent_cost_usd_total": 0.0010211,
+  "agent_cost_per_successful_case": null,
+  "judge_cost_usd_total": 0,
+  "judge_calls": 0,
+  "unstable_cases": [],
+  "per_case": {
+    "own-13": [
+      null,
+      null
+    ]
+  },
+  "per_category": {},
+  "per_attempt": {},
+  "failures": {}
+}

@@ -1,0 +1,92 @@
+{
+  "run_id": "load-baseline-20261208-124504",
+  "config_version": "baseline@1.0.0+a45ba015bb95",
+  "mix": [
+    [
+      "alice",
+      "Можно загрузить файл 800 МиБ на Team?"
+    ],
+    [
+      "alice",
+      "Какой у моей организации сейчас тариф?"
+    ],
+    [
+      "boris",
+      "Сколько дней хранится корзина на Business?"
+    ],
+    [
+      "alice",
+      "Есть ли сейчас проблема с загрузкой у нас?"
+    ],
+    [
+      "boris",
+      "Нужен ли пароль для публичной ссылки?"
+    ],
+    [
+      "alice",
+      "Какой официальный десктопный клиент поставить на Linux?"
+    ]
+  ],
+  "levels": [
+    {
+      "concurrency": 1,
+      "requests": 30,
+      "success": 28,
+      "errors": 2,
+      "error_kinds": {
+        "failed:llm_server_error": 2
+      },
+      "ttft_p50_ms": 9128.584736000448,
+      "ttft_p95_ms": 42080.54427905053,
+      "total_p50_ms": 9232.953895000719,
+      "total_p95_ms": 42151.26700090013,
+      "wall_s": 505.2,
+      "throughput_rps": 0.059,
+      "retries_total": 8,
+      "tokens_in_mean": 1807,
+      "tokens_out_mean": 42,
+      "cost_usd_mean": 0.0001973107142857143
+    },
+    {
+      "concurrency": 4,
+      "requests": 30,
+      "success": 19,
+      "errors": 11,
+      "error_kinds": {
+        "failed:llm_server_error": 1,
+        "failed:llm_rate_limit": 10
+      },
+      "ttft_p50_ms": 7912.397066000267,
+      "ttft_p95_ms": 37579.86782939986,
+      "total_p50_ms": 11148.482485001296,
+      "total_p95_ms": 37662.72417209964,
+      "wall_s": 91.6,
+      "throughput_rps": 0.327,
+      "retries_total": 26,
+      "tokens_in_mean": 1851,
+      "tokens_out_mean": 41,
+      "cost_usd_mean": 0.00020147368421052632
+    },
+    {
+      "concurrency": 8,
+      "requests": 30,
+      "success": 22,
+      "errors": 8,
+      "error_kinds": {
+        "failed:llm_timeout": 1,
+        "failed:llm_rate_limit": 6,
+        "failed:llm_server_error": 1
+      },
+      "ttft_p50_ms": 14260.652076500264,
+      "ttft_p95_ms": 42178.31318660018,
+      "total_p50_ms": 14686.519598501036,
+      "total_p95_ms": 42284.68911460076,
+      "wall_s": 133.8,
+      "throughput_rps": 0.224,
+      "retries_total": 18,
+      "tokens_in_mean": 1793,
+      "tokens_out_mean": 43,
+      "cost_usd_mean": 0.00019654545454545454
+    }
+  ]
+}

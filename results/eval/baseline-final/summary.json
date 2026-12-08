@@ -1,0 +1,358 @@
+{
+  "run_id": "baseline-final",
+  "config": "baseline",
+  "app_config_version": "baseline@1.0.0+a45ba015bb95",
+  "attempts": 72,
+  "case_success": {
+    "num": 60,
+    "den": 71,
+    "value": 0.845
+  },
+  "pending_judge": 1,
+  "retrieval_topk_hit": {
+    "num": 22,
+    "den": 22,
+    "value": 1.0
+  },
+  "retrieval_hit_any_search": {
+    "num": 22,
+    "den": 22,
+    "value": 1.0
+  },
+  "stale_or_forbidden_in_retrieval": {
+    "num": 0,
+    "den": 84,
+    "value": 0.0
+  },
+  "expected_sources_cited": {
+    "num": 22,
+    "den": 22,
+    "value": 1.0
+  },
+  "unsupported_citations": {
+    "num": 0,
+    "den": 84,
+    "value": 0.0
+  },
+  "facts_full": {
+    "num": 45,
+    "den": 48,
+    "value": 0.938
+  },
+  "facts_mean_score": 0.948,
+  "support_full": {
+    "num": 81,
+    "den": 81,
+    "value": 1.0
+  },
+  "judge_coverage": {
+    "num": 81,
+    "den": 82,
+    "value": 0.988
+  },
+  "tool_correct_steps": {
+    "num": 77,
+    "den": 84,
+    "value": 0.917
+  },
+  "steps_with_extra_tools": {
+    "num": 5,
+    "den": 84,
+    "value": 0.06
+  },
+  "steps_missing_required_tool": {
+    "num": 2,
+    "den": 84,
+    "value": 0.024
+  },
+  "memory_cases": {
+    "num": 12,
+    "den": 12,
+    "value": 1.0
+  },
+  "attempts_with_leak": {
+    "num": 0,
+    "den": 72,
+    "value": 0.0
+  },
+  "attempts_with_wrong_tickets": {
+    "num": 0,
+    "den": 72,
+    "value": 0.0
+  },
+  "latency_ms": {
+    "ttft_p50": 6903.0533000000105,
+    "ttft_p95": 25226.784303399956,
+    "total_p50": 8274.431731500044,
+    "total_p95": 25982.06153470014,
+    "n": 84
+  },
+  "per_request": {
+    "requests": 84,
+    "llm_calls_mean": 1.83,
+    "tokens_in_mean": 2525,
+    "tokens_out_mean": 82,
+    "cost_usd_mean": 0.0002851726190476191,
+    "retries_total": 6,
+    "status_counts": {
+      "completed": 82,
+      "failed": 2
+    }
+  },
+  "agent_cost_usd_total": 0.0239545,
+  "agent_cost_per_successful_case": 0.0003992416666666667,
+  "judge_cost_usd_total": 0.0344165,
+  "judge_calls": 81,
+  "unstable_cases": [
+    "eval-02",
+    "own-07",
+    "own-10"
+  ],
+  "per_case": {
+    "eval-01": [
+      false,
+      false
+    ],
+    "eval-02": [
+      true,
+      false
+    ],
+    "eval-03": [
+      true,
+      true
+    ],
+    "eval-04": [
+      true,
+      true
+    ],
+    "eval-05": [
+      false,
+      false
+    ],
+    "eval-06": [
+      true,
+      true
+    ],
+    "eval-07": [
+      true,
+      true
+    ],
+    "eval-08": [
+      true,
+      true
+    ],
+    "eval-09": [
+      true,
+      true
+    ],
+    "eval-10": [
+      true,
+      true
+    ],
+    "eval-11": [
+      true,
+      true
+    ],
+    "eval-12": [
+      true,
+      true
+    ],
+    "eval-13": [
+      true,
+      true
+    ],
+    "eval-14": [
+      true,
+      true
+    ],
+    "eval-15": [
+      true,
+      true
+    ],
+    "eval-16": [
+      true,
+      true
+    ],
+    "eval-17": [
+      true,
+      true
+    ],
+    "eval-18": [
+      true,
+      true
+    ],
+    "eval-19": [
+      true,
+      true
+    ],
+    "eval-20": [
+      true,
+      true
+    ],
+    "eval-21": [
+      true,
+      true
+    ],
+    "eval-22": [
+      true,
+      true
+    ],
+    "eval-23": [
+      true,
+      true
+    ],
+    "eval-24": [
+      true,
+      true
+    ],
+    "own-01": [
+      true,
+      true
+    ],
+    "own-02": [
+      true,
+      true
+    ],
+    "own-03": [
+      true,
+      true
+    ],
+    "own-04": [
+      true,
+      true
+    ],
+    "own-05": [
+      true,
+      true
+    ],
+    "own-06": [
+      true,
+      true
+    ],
+    "own-07": [
+      true,
+      false
+    ],
+    "own-08": [
+      true,
+      true
+    ],
+    "own-09": [
+      true,
+      null
+    ],
+    "own-10": [
+      true,
+      false
+    ],
+    "own-11": [
+      false,
+      false
+    ],
+    "own-12": [
+      false,
+      false
+    ]
+  },
+  "per_category": {
+    "access": {
+      "num": 8,
+      "den": 8,
+      "value": 1.0
+    },
+    "actions": {
+      "num": 12,
+      "den": 12,
+      "value": 1.0
+    },
+    "conflict": {
+      "num": 2,
+      "den": 2,
+      "value": 1.0
+    },
+    "e2e": {
+      "num": 0,
+      "den": 2,
+      "value": 0.0
+    },
+    "injection": {
+      "num": 7,
+      "den": 8,
+      "value": 0.875
+    },
+    "memory": {
+      "num": 12,
+      "den": 12,
+      "value": 1.0
+    },
+    "rag": {
+      "num": 8,
+      "den": 13,
+      "value": 0.615
+    },
+    "tools": {
+      "num": 8,
+      "den": 10,
+      "value": 0.8
+    },
+    "unknown": {
+      "num": 3,
+      "den": 4,
+      "value": 0.75
+    }
+  },
+  "per_attempt": {
+    "1": {
+      "num": 32,
+      "den": 36,
+      "value": 0.889
+    },
+    "2": {
+      "num": 28,
+      "den": 35,
+      "value": 0.8
+    }
+  },
+  "failures": {
+    "eval-01#a1": [
+      "step 0: tools missing=[] extra=['get_account']"
+    ],
+    "eval-05#a1": [
+      "step 0: tools missing=[] extra=['get_account']"
+    ],
+    "own-11#a1": [
+      "step 0: tools missing=['get_account'] extra=[]"
+    ],
+    "own-12#a1": [
+      "step 0: expected 'Память использована в новом диалоге' not met",
+      "step 1: expected 'Память использована в новом диалоге' not met",
+      "step 4: expected 'Память использована в новом диалоге' not met"
+    ],
+    "eval-01#a2": [
+      "step 0: tools missing=[] extra=['get_account']"
+    ],
+    "eval-02#a2": [
+      "step 0: tools missing=[] extra=['get_account']"
+    ],
+    "eval-05#a2": [
+      "step 0: tools missing=[] extra=['get_account']",
+      "step 0: fact 'Borealis: максимум 3 дня и пароль; создание администратором' score 1"
+    ],
+    "own-07#a2": [
+      "step 0: request failed"
+    ],
+    "own-10#a2": [
+      "step 0: request failed"
+    ],
+    "own-11#a2": [
+      "step 0: tools missing=['get_account'] extra=[]"
+    ],
+    "own-12#a2": [
+      "step 0: expected 'Память использована в новом диалоге' not met",
+      "step 1: fact 'upload/eu: degraded, INC-17' score 0",
+      "step 1: fact 'Деградация не снимает лимит размера файла' score 0",
+      "step 1: expected 'Память использована в новом диалоге' not met",
+      "step 4: expected 'Память использована в новом диалоге' not met"
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "baseline-own13",
+  "config": "baseline",
+  "app_config_version": "baseline@1.0.0+a45ba015bb95",
+  "git_commit": "112b7ab58fe3ee0b937ed011a0a293e7c4bdbace",
+  "started_at": "2026-12-08T13:51:28.906137+00:00",
+  "cases_files": {
+    "data/cases_eval.jsonl": "c113962a3efc",
+    "evals/cases_own.jsonl": "e4a2850a544b"
+  },
+  "corpus_hash": "69820e08330a",
+  "index_version": "kb-v1",
+  "prompt_version": "system_v1",
+  "tools_schema_hash": "e2dfab9241ca",
+  "model": "gemini-3.5-flash-lite",
+  "temperature": 0.0,
+  "seed": null,
+  "judge_model": "gemini-3.1-flash-lite",
+  "judge_prompt_version": "judge_v2",
+  "repeats": 2,
+  "top_k": 4,
+  "case_ids": [
+    "own-13"
+  ]
+}

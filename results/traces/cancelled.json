@@ -1,0 +1,87 @@
+{
+  "request": {
+    "id": "req_b1d64ff3f1054270",
+    "dialog_id": "dlg_3f5fd7379505",
+    "namespace": "demo-cancel",
+    "user_id": "alice",
+    "status": "cancelled",
+    "status_reason": "client_disconnected",
+    "config_name": "baseline",
+    "config_version": "baseline@1.0.0+a45ba015bb95",
+    "idempotency_key": null,
+    "user_text": "Объясни по шагам, как проверить лимит загрузки.",
+    "answer": "",
+    "started_at": "2026-12-08T13:43:49.113666+00:00",
+    "finished_at": "2026-12-08T13:43:49.336797+00:00",
+    "ttft_ms": null,
+    "total_ms": 142.59260200196877,
+    "llm_calls": 0,
+    "tool_calls": 0,
+    "retries": 0,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "spans": [
+    {
+      "span_id": "c3e1c9554f7c4bd3",
+      "trace_id": "35d5d45a8c32478364afdf7f3650a881",
+      "parent_id": null,
+      "request_id": "req_b1d64ff3f1054270",
+      "name": "agent.request",
+      "attributes": {
+        "reason": "client_disconnected",
+        "status": "cancelled",
+        "ttft_ms": null,
+        "user_id": "alice",
+        "cost_usd": 0.0,
+        "total_ms": 142.59260200196877,
+        "citations": [],
+        "dialog_id": "dlg_3f5fd7379505",
+        "llm_calls": 0,
+        "namespace": "demo-cancel",
+        "retrieved": [],
+        "request_id": "req_b1d64ff3f1054270",
+        "tool_calls": 0,
+        "config_version": "baseline@1.0.0+a45ba015bb95",
+        "unsupported_citations": []
+      },
+      "status": "cancelled",
+      "start_time": "2026-12-08T13:43:49.155281+00:00",
+      "end_time": "2026-12-08T13:43:49.355318+00:00",
+      "duration_ms": 200.03670299774967
+    },
+    {
+      "span_id": "8b9011d3eb2747d4",
+      "trace_id": "35d5d45a8c32478364afdf7f3650a881",
+      "parent_id": "c3e1c9554f7c4bd3",
+      "request_id": "req_b1d64ff3f1054270",
+      "name": "history.load",
+      "attributes": {
+        "error": "CancelledError: ",
+        "request_id": "req_b1d64ff3f1054270"
+      },
+      "status": "cancelled",
+      "start_time": "2026-12-08T13:43:49.201071+00:00",
+      "end_time": "2026-12-08T13:43:49.222595+00:00",
+      "duration_ms": 21.524422001675703
+    },
+    {
+      "span_id": "8c26894841334456",
+      "trace_id": "35d5d45a8c32478364afdf7f3650a881",
+      "parent_id": "c3e1c9554f7c4bd3",
+      "request_id": "req_b1d64ff3f1054270",
+      "name": "result.commit",
+      "attributes": {
+        "status": "cancelled",
+        "request_id": "req_b1d64ff3f1054270"
+      },
+      "status": "ok",
+      "start_time": "2026-12-08T13:43:49.299088+00:00",
+      "end_time": "2026-12-08T13:43:49.344831+00:00",
+      "duration_ms": 45.74325899739051
+    }
+  ],
+  "tool_calls": [],
+  "llm_calls": []
+}
